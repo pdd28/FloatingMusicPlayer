@@ -5,6 +5,7 @@
         Width="390" Height="154"
         MinWidth="312" MinHeight="123"
         WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="False"
         AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="True"
         MouseLeftButtonDown="Window_MouseLeftButtonDown"
