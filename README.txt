@@ -1,10 +1,9 @@
-Floating Music Player 3.2
+Floating Music Player 3.4
 
 Changes:
-- Removed position locking.
-- Added a pin-style auto-collapse toggle beside the close button.
-- Auto-collapse ON (📌): moving the pointer away collapses the widget to the nearest screen corner; hovering expands it.
-- Auto-collapse OFF (📍): the widget stays expanded wherever you drag it.
-- Window enter/leave events are ignored during the collapse/expand animation to prevent repeated animation triggering.
+- Compact mode enlarged from 62x62 to 93x93 (50% larger).
+- Album cover in compact mode enlarged to 72x72.
+- Expand/collapse animation extended to 520ms.
+- Replaced smoothstep easing with quintic ease-in-out for a softer start and finish.
 
-Replace MainWindow.xaml and MainWindow.xaml.cs in the GitHub repository, commit, and download the new artifact after Actions succeeds.
+Install: replace MainWindow.xaml and MainWindow.xaml.cs in the GitHub repository, commit, wait for Actions to succeed, then download the new artifact.

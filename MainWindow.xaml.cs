@@ -48,11 +48,12 @@ public partial class MainWindow : Window
     private double _rgbAngle;
     private string _lastTitle = "";
     private string _lastArtist = "";
+    private long _mediaRefreshVersion;
 
     private const double ExpandedWidth = 390;
     private const double ExpandedHeight = 154;
-    private const double CompactSize = 62;
-    private const double AnimationDurationMs = 260;
+    private const double CompactSize = 93; // 50% larger than the previous 62px compact mode
+    private const double AnimationDurationMs = 520;
 
     public MainWindow()
     {
@@ -119,8 +120,8 @@ public partial class MainWindow : Window
 
         double elapsed = (DateTime.UtcNow - _animationStarted).TotalMilliseconds;
         double t = Math.Clamp(elapsed / AnimationDurationMs, 0.0, 1.0);
-        // Smoothstep easing: no abrupt start or stop.
-        double eased = t * t * (3.0 - 2.0 * t);
+        // Quintic ease-in-out: a gentler start and finish for a more fluid motion.
+        double eased = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 
         Left = Lerp(_animationFromLeft, _animationToLeft, eased);
         Top = Lerp(_animationFromTop, _animationToTop, eased);
@@ -204,9 +205,9 @@ public partial class MainWindow : Window
         _isCollapsed = true;
 
         DetailsPanel.Visibility = Visibility.Collapsed;
-        CoverColumn.Width = new GridLength(54);
-        CoverFrame.Width = 50;
-        CoverFrame.Height = 50;
+        CoverColumn.Width = new GridLength(78);
+        CoverFrame.Width = 72;
+        CoverFrame.Height = 72;
         Card.Padding = new Thickness(3);
 
         StartWindowAnimation(targetLeft, targetTop, CompactSize, CompactSize);
@@ -238,6 +239,7 @@ public partial class MainWindow : Window
         }
 
         _session = _manager?.GetCurrentSession();
+        _mediaRefreshVersion++;
         _lastTitle = "";
         _lastArtist = "";
 
@@ -284,10 +286,13 @@ public partial class MainWindow : Window
         if (currentSession is null)
             return;
 
+        // Only the newest metadata request is allowed to update the cover.
+        long requestVersion = ++_mediaRefreshVersion;
+
         try
         {
             var props = await currentSession.TryGetMediaPropertiesAsync();
-            if (currentSession != _session)
+            if (currentSession != _session || requestVersion != _mediaRefreshVersion)
                 return;
 
             string title = string.IsNullOrWhiteSpace(props.Title)
@@ -298,38 +303,53 @@ public partial class MainWindow : Window
             TrackTitle.Text = title;
             ArtistText.Text = artist;
 
-            // Decode the cover only when the track metadata changes.
-            if (title != _lastTitle || artist != _lastArtist)
+            bool trackChanged = title != _lastTitle || artist != _lastArtist;
+
+            if (trackChanged)
+            {
+                // Don't leave the previous track's artwork visible while the new one loads.
+                CoverImage.Source = null;
+            }
+
+            if (props.Thumbnail is not null && (trackChanged || CoverImage.Source is null))
+            {
+                using IRandomAccessStreamWithContentType stream =
+                    await props.Thumbnail.OpenReadAsync();
+                using var memory = new MemoryStream();
+                await stream.AsStreamForRead().CopyToAsync(memory);
+                memory.Position = 0;
+
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = memory;
+                bitmap.EndInit();
+                bitmap.Freeze();
+
+                // A newer track may have arrived while the thumbnail was decoding.
+                if (currentSession != _session || requestVersion != _mediaRefreshVersion)
+                    return;
+
+                CoverImage.Source = bitmap;
+                ApplyAlbumColor(bitmap);
+            }
+            else if (props.Thumbnail is null && trackChanged)
+            {
+                CoverImage.Source = null;
+            }
+
+            if (currentSession == _session && requestVersion == _mediaRefreshVersion)
             {
                 _lastTitle = title;
                 _lastArtist = artist;
 
-                if (props.Thumbnail is not null)
-                {
-                    using IRandomAccessStreamWithContentType stream =
-                        await props.Thumbnail.OpenReadAsync();
-                    using var memory = new MemoryStream();
-                    await stream.AsStreamForRead().CopyToAsync(memory);
-                    memory.Position = 0;
+                var playback = currentSession.GetPlaybackInfo();
+                _isPlaying = playback.PlaybackStatus ==
+                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                PlayPauseButton.Content = _isPlaying ? "Ⅱ" : "▶";
 
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.StreamSource = memory;
-                    bitmap.EndInit();
-                    bitmap.Freeze();
-
-                    CoverImage.Source = bitmap;
-                    ApplyAlbumColor(bitmap);
-                }
+                await SyncTimelineAsync();
             }
-
-            var playback = currentSession.GetPlaybackInfo();
-            _isPlaying = playback.PlaybackStatus ==
-                GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            PlayPauseButton.Content = _isPlaying ? "Ⅱ" : "▶";
-
-            await SyncTimelineAsync();
         }
         catch
         {
