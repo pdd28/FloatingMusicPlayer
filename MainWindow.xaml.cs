@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -15,16 +15,32 @@ public partial class MainWindow : Window
 {
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
-    private readonly DispatcherTimer _timer;
-    private bool _isSeeking;
+    private readonly DispatcherTimer _uiTimer;
+    private readonly DispatcherTimer _metadataTimer;
     private bool _isDraggingSlider;
+    private bool _isCollapsed;
+    private bool _ignoreSizeChanged;
+    private bool _isPlaying;
+    private TimeSpan _positionAtSync = TimeSpan.Zero;
+    private TimeSpan _duration = TimeSpan.Zero;
+    private DateTime _syncUtc = DateTime.UtcNow;
+    private double _expandedWidth = 390;
+    private double _expandedHeight = 154;
+    private const double CollapsedSize = 52;
 
     public MainWindow()
     {
         InitializeComponent();
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        _timer.Tick += async (_, _) => await RefreshPlaybackAsync();
-        Loaded += async (_, _) => await InitializeMediaAsync();
+        _uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _uiTimer.Tick += (_, _) => UpdateClock();
+        _metadataTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _metadataTimer.Tick += async (_, _) => await RefreshMediaAsync();
+        Loaded += async (_, _) =>
+        {
+            await InitializeMediaAsync();
+            _uiTimer.Start();
+            _metadataTimer.Start();
+        };
     }
 
     private async Task InitializeMediaAsync()
@@ -32,14 +48,13 @@ public partial class MainWindow : Window
         try
         {
             _manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            _manager.CurrentSessionChanged += async (_, _) =>
-                await Dispatcher.InvokeAsync(async () => await AttachCurrentSessionAsync());
+            _manager.CurrentSessionChanged += (_, _) =>
+                Dispatcher.InvokeAsync(async () => await AttachCurrentSessionAsync());
             await AttachCurrentSessionAsync();
-            _timer.Start();
         }
         catch (Exception ex)
         {
-            TrackTitle.Text = "Не удалось подключиться к медиасессии";
+            TrackTitle.Text = "Не удалось подключиться";
             ArtistText.Text = ex.Message;
         }
     }
@@ -57,37 +72,34 @@ public partial class MainWindow : Window
         if (_session is null)
         {
             TrackTitle.Text = "Нет воспроизведения";
-            ArtistText.Text = "Откройте Spotify, браузер или другой плеер";
+            ArtistText.Text = "Откройте Spotify или браузер";
             CoverImage.Source = null;
-            PlayPauseButton.Content = "▶";
+            _isPlaying = false;
+            UpdateClock();
             return;
         }
 
         _session.MediaPropertiesChanged += Session_MediaPropertiesChanged;
         _session.PlaybackInfoChanged += Session_PlaybackInfoChanged;
         _session.TimelinePropertiesChanged += Session_TimelinePropertiesChanged;
-        await RefreshPlaybackAsync();
+        await RefreshMediaAsync();
     }
 
     private async void Session_MediaPropertiesChanged(
-        GlobalSystemMediaTransportControlsSession sender,
-        MediaPropertiesChangedEventArgs args) =>
-        await Dispatcher.InvokeAsync(async () => await RefreshPlaybackAsync());
+        GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args) =>
+        await Dispatcher.InvokeAsync(async () => await RefreshMediaAsync());
 
     private async void Session_PlaybackInfoChanged(
-        GlobalSystemMediaTransportControlsSession sender,
-        PlaybackInfoChangedEventArgs args) =>
-        await Dispatcher.InvokeAsync(async () => await RefreshPlaybackAsync());
+        GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args) =>
+        await Dispatcher.InvokeAsync(async () => await RefreshMediaAsync());
 
     private async void Session_TimelinePropertiesChanged(
-        GlobalSystemMediaTransportControlsSession sender,
-        TimelinePropertiesChangedEventArgs args) =>
-        await Dispatcher.InvokeAsync(async () => await RefreshPlaybackAsync());
+        GlobalSystemMediaTransportControlsSession sender, TimelinePropertiesChangedEventArgs args) =>
+        await Dispatcher.InvokeAsync(async () => await SyncTimelineAsync());
 
-    private async Task RefreshPlaybackAsync()
+    private async Task RefreshMediaAsync()
     {
         if (_session is null) return;
-
         try
         {
             var props = await _session.TryGetMediaPropertiesAsync();
@@ -108,31 +120,62 @@ public partial class MainWindow : Window
                 bitmap.Freeze();
                 CoverImage.Source = bitmap;
             }
-            else
-            {
-                CoverImage.Source = null;
-            }
 
             var playback = _session.GetPlaybackInfo();
-            PlayPauseButton.Content =
-                playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing
-                ? "Ⅱ" : "▶";
-
-            var timeline = _session.GetTimelineProperties();
-            var duration = timeline.EndTime - timeline.StartTime;
-            var position = timeline.Position - timeline.StartTime;
-            if (!_isDraggingSlider && duration.TotalMilliseconds > 0)
-            {
-                ProgressSlider.Maximum = duration.TotalMilliseconds;
-                ProgressSlider.Value = Math.Clamp(position.TotalMilliseconds, 0, duration.TotalMilliseconds);
-            }
-            CurrentTimeText.Text = FormatTime(position);
-            DurationText.Text = FormatTime(duration);
+            _isPlaying = playback.PlaybackStatus ==
+                GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            PlayPauseButton.Content = _isPlaying ? "Ⅱ" : "▶";
+            await SyncTimelineAsync();
         }
         catch
         {
-            // Some players temporarily reject metadata requests while changing tracks.
+            // Some players briefly reject metadata while switching tracks.
         }
+    }
+
+    private async Task SyncTimelineAsync()
+    {
+        if (_session is null) return;
+        try
+        {
+            var timeline = _session.GetTimelineProperties();
+            _duration = timeline.EndTime - timeline.StartTime;
+            _positionAtSync = timeline.Position - timeline.StartTime;
+            if (_positionAtSync < TimeSpan.Zero) _positionAtSync = TimeSpan.Zero;
+            if (_duration > TimeSpan.Zero && _positionAtSync > _duration)
+                _positionAtSync = _duration;
+            _syncUtc = DateTime.UtcNow;
+
+            var playback = _session.GetPlaybackInfo();
+            _isPlaying = playback.PlaybackStatus ==
+                GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            PlayPauseButton.Content = _isPlaying ? "Ⅱ" : "▶";
+            UpdateClock();
+        }
+        catch { }
+        await Task.CompletedTask;
+    }
+
+    private TimeSpan CurrentPosition()
+    {
+        var position = _positionAtSync;
+        if (_isPlaying)
+            position += DateTime.UtcNow - _syncUtc;
+        if (position < TimeSpan.Zero) position = TimeSpan.Zero;
+        if (_duration > TimeSpan.Zero && position > _duration) position = _duration;
+        return position;
+    }
+
+    private void UpdateClock()
+    {
+        var position = CurrentPosition();
+        if (!_isDraggingSlider && _duration > TimeSpan.Zero)
+        {
+            ProgressSlider.Maximum = _duration.TotalMilliseconds;
+            ProgressSlider.Value = Math.Clamp(position.TotalMilliseconds, 0, _duration.TotalMilliseconds);
+        }
+        CurrentTimeText.Text = FormatTime(position);
+        DurationText.Text = FormatTime(_duration);
     }
 
     private static string FormatTime(TimeSpan value)
@@ -153,8 +196,9 @@ public partial class MainWindow : Window
 
     private async void PlayPause_Click(object sender, RoutedEventArgs e)
     {
-        if (_session is not null) await _session.TryTogglePlayPauseAsync();
-        await RefreshPlaybackAsync();
+        if (_session is null) return;
+        await _session.TryTogglePlayPauseAsync();
+        await RefreshMediaAsync();
     }
 
     private void Progress_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -168,17 +212,60 @@ public partial class MainWindow : Window
         {
             var timeline = _session.GetTimelineProperties();
             var target = timeline.StartTime + TimeSpan.FromMilliseconds(ProgressSlider.Value);
-            await _session.TryChangePlaybackPositionAsync((long)target.Ticks);
-            await RefreshPlaybackAsync();
+            await _session.TryChangePlaybackPositionAsync(target.Ticks);
+            _positionAtSync = TimeSpan.FromMilliseconds(ProgressSlider.Value);
+            _syncUtc = DateTime.UtcNow;
+            UpdateClock();
         }
         catch { }
+    }
+
+    private void Window_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (!_isCollapsed) return;
+        _isCollapsed = false;
+        _ignoreSizeChanged = true;
+        Width = Math.Max(312, _expandedWidth);
+        Height = Math.Max(123, _expandedHeight);
+        MinWidth = 312;
+        MinHeight = 123;
+        CoverFrame.Width = 88;
+        CoverFrame.Height = 88;
+        DetailsPanel.Visibility = Visibility.Visible;
+        Card.Padding = new Thickness(9);
+        _ignoreSizeChanged = false;
+    }
+
+    private void Window_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (_isCollapsed) return;
+        _expandedWidth = Math.Max(312, Width);
+        _expandedHeight = Math.Max(123, Height);
+        _isCollapsed = true;
+        _ignoreSizeChanged = true;
+        DetailsPanel.Visibility = Visibility.Collapsed;
+        Card.Padding = new Thickness(4);
+        CoverFrame.Width = 44;
+        CoverFrame.Height = 44;
+        Width = CollapsedSize;
+        Height = CollapsedSize;
+        MinWidth = CollapsedSize;
+        MinHeight = CollapsedSize;
+        _ignoreSizeChanged = false;
+    }
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_ignoreSizeChanged || _isCollapsed) return;
+        _expandedWidth = Math.Max(312, Width);
+        _expandedHeight = Math.Max(123, Height);
     }
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton == MouseButton.Left &&
-            e.OriginalSource is not System.Windows.Controls.Button &&
-            e.OriginalSource is not System.Windows.Controls.Slider)
+            e.OriginalSource is not Button &&
+            e.OriginalSource is not Slider)
         {
             try { DragMove(); } catch { }
         }

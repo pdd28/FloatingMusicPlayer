@@ -1,36 +1,14 @@
-FLOATING MUSIC PLAYER — исходный проект
-=========================================
+Floating Music Player v2 source
+================================
+Upload/replace the project files in your GitHub repository, preserving .github/workflows/build.yml.
+Commit to main; GitHub Actions will publish a self-contained win-x64 artifact.
 
-Это исходный проект WPF для Windows 10/11. В текущей среде не удалось собрать
-и проверить Windows .exe, поэтому архив содержит проект и инструкции, а не
-готовый исполняемый файл.
+Changes:
+- Fixed expanded size: 390 x 154; resizing disabled.
+- On mouse leave, compact cover-only mode (62 x 62 window, 54 x 54 cover); hover expands.
+- Manual window resizing is disabled.
+- Playback clock extrapolates smoothly between Windows media-session timeline updates and freezes on pause.
+- Rounded controls with hover/pressed states.
+- Purple modern progress slider.
 
-Сборка на Windows:
-1. Установите .NET 8 SDK: https://dotnet.microsoft.com/download/dotnet/8.0
-2. Установите Visual Studio 2022 (необязательно) или используйте терминал.
-3. Откройте PowerShell в папке проекта.
-4. Выполните:
-   dotnet restore
-   dotnet build -c Release
-5. Запуск:
-   dotnet run
-
-Публикация в один каталог:
-   dotnet publish -c Release -r win-x64 --self-contained true
-
-Готовый exe после publish будет в:
-   bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\
-
-Функции:
-- Компактное горизонтальное окно без рамки, всегда поверх окон.
-- Перетаскивание мышью за область содержимого.
-- Изменение размера за край окна.
-- Обложка, название и исполнитель из Windows Media Session.
-- Предыдущий / пауза / следующий.
-- Полоса прогресса и попытка перемотки.
-
-Ограничения:
-- Источник — текущая активная Windows media session. Одновременно управляется
-  текущая сессия, выбранная Windows.
-- Не каждый браузер/плеер публикует обложку, позицию или команды перемотки.
-- Автозапуск, отдельная настройка прозрачности и системный трей пока не добавлены.
+Note: WPF resize grip can be used in expanded mode. Collapsed state intentionally has no track controls visible.
