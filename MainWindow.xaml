@@ -3,14 +3,18 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Floating Music Player"
         Width="390" Height="154"
-        MinWidth="312" MinHeight="123"
-        WindowStyle="None" ResizeMode="NoResize"
-        AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ShowInTaskbar="True"
+        MinWidth="62" MinHeight="62"
+        MaxWidth="390" MaxHeight="154"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
         MouseLeftButtonDown="Window_MouseLeftButtonDown"
         MouseEnter="Window_MouseEnter"
-        MouseLeave="Window_MouseLeave"
-        SizeChanged="Window_SizeChanged">
+        MouseLeave="Window_MouseLeave">
     <Window.Resources>
         <Style x:Key="RoundButton" TargetType="Button">
             <Setter Property="Width" Value="34"/>
@@ -26,7 +30,8 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Chrome" CornerRadius="15"
+                        <Border x:Name="Chrome"
+                                CornerRadius="15"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}">
@@ -36,7 +41,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Chrome" Property="Background" Value="#40385B"/>
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#8B75D6"/>
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#A78BFA"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Chrome" Property="Background" Value="#5A477F"/>
@@ -49,6 +54,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
         <Style x:Key="PlayButton" TargetType="Button" BasedOn="{StaticResource RoundButton}">
             <Setter Property="Width" Value="40"/>
             <Setter Property="Height" Value="34"/>
@@ -57,6 +63,18 @@
             <Setter Property="BorderBrush" Value="#A78BFA"/>
             <Setter Property="FontSize" Value="16"/>
         </Style>
+
+        <LinearGradientBrush x:Key="RgbGradient"
+                             StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFFF3030" Offset="0.00"/>
+            <GradientStop Color="#FFFFA000" Offset="0.16"/>
+            <GradientStop Color="#FFFFFF30" Offset="0.32"/>
+            <GradientStop Color="#FF30FF70" Offset="0.48"/>
+            <GradientStop Color="#FF30DFFF" Offset="0.64"/>
+            <GradientStop Color="#FF5060FF" Offset="0.80"/>
+            <GradientStop Color="#FFD040FF" Offset="1.00"/>
+        </LinearGradientBrush>
+
         <Style x:Key="ModernSlider" TargetType="Slider">
             <Setter Property="Height" Value="18"/>
             <Setter Property="Template">
@@ -99,67 +117,109 @@
         </Style>
     </Window.Resources>
 
-    <Border x:Name="Card" CornerRadius="18" Background="#F0191B24"
-            BorderBrush="#36FFFFFF" BorderThickness="1" Padding="9">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="92"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+    <!-- Animated RGB outline; the inner card remains independently tinted by album art. -->
+    <Border x:Name="RgbFrame"
+            CornerRadius="21"
+            BorderThickness="2"
+            Padding="2">
+        <Border.BorderBrush>
+            <StaticResource ResourceKey="RgbGradient"/>
+        </Border.BorderBrush>
 
-            <Border x:Name="CoverFrame" Grid.Column="0" Width="88" Height="88"
-                    CornerRadius="13" ClipToBounds="True"
-                    Background="#302B3D" VerticalAlignment="Center">
-                <Image x:Name="CoverImage" Stretch="UniformToFill"/>
-            </Border>
+        <Border x:Name="Card"
+                CornerRadius="18"
+                Background="#E0191B24"
+                BorderBrush="#36FFFFFF"
+                BorderThickness="1"
+                Padding="9">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="CoverColumn" Width="92"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
 
-            <Grid x:Name="DetailsPanel" Grid.Column="1" Margin="12,0,2,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+                <Border x:Name="CoverFrame"
+                        Grid.Column="0"
+                        Width="88" Height="88"
+                        CornerRadius="13"
+                        ClipToBounds="True"
+                        Background="#302B3D"
+                        VerticalAlignment="Center">
+                    <Image x:Name="CoverImage" Stretch="UniformToFill"/>
+                </Border>
 
-                <DockPanel Grid.Row="0" LastChildFill="True">
-                    <Button DockPanel.Dock="Right" Content="×" Click="Close_Click"
-                            Width="22" Height="22" Background="Transparent"
-                            Foreground="#A5ADBA" BorderThickness="0"
-                            FontSize="17" Padding="0" ToolTip="Закрыть"/>
-                    <TextBlock x:Name="TrackTitle" Text="Нет воспроизведения"
-                               Foreground="#F4F2FA" FontSize="13"
-                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center"/>
-                </DockPanel>
+                <Grid x:Name="DetailsPanel" Grid.Column="1" Margin="12,0,2,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                <TextBlock x:Name="ArtistText" Grid.Row="1"
-                           Text="Запустите музыку" Foreground="#B0AABD"
-                           FontSize="10.5" Margin="0,2,0,0"
-                           TextTrimming="CharacterEllipsis"/>
-
-                <StackPanel Grid.Row="2" VerticalAlignment="Bottom">
-                    <Slider x:Name="ProgressSlider" Style="{StaticResource ModernSlider}"
-                            Minimum="0" Maximum="1" Value="0"
-                            IsMoveToPointEnabled="True"
-                            PreviewMouseLeftButtonDown="Progress_PreviewMouseLeftButtonDown"
-                            PreviewMouseLeftButtonUp="Progress_PreviewMouseLeftButtonUp"/>
-                    <DockPanel Margin="0,-1,0,0">
-                        <TextBlock x:Name="CurrentTimeText" Text="0:00"
-                                   Foreground="#AAA4B8" FontSize="9"/>
-                        <TextBlock x:Name="DurationText" Text="0:00"
-                                   Foreground="#AAA4B8" FontSize="9"
-                                   DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+                    <DockPanel Grid.Row="0" LastChildFill="True">
+                        <Button DockPanel.Dock="Right"
+                                Content="×"
+                                Click="Close_Click"
+                                Width="22" Height="22"
+                                Background="Transparent"
+                                Foreground="#A5ADBA"
+                                BorderThickness="0"
+                                FontSize="17"
+                                Padding="0"
+                                ToolTip="Закрыть"/>
+                        <TextBlock x:Name="TrackTitle"
+                                   Text="Нет воспроизведения"
+                                   Foreground="#F4F2FA"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"/>
                     </DockPanel>
-                </StackPanel>
 
-                <StackPanel Grid.Row="3" Orientation="Horizontal"
-                            HorizontalAlignment="Center" Margin="0,3,0,0">
-                    <Button Content="⏮" Click="Previous_Click" Style="{StaticResource RoundButton}"/>
-                    <Button x:Name="PlayPauseButton" Content="▶"
-                            Click="PlayPause_Click" Style="{StaticResource PlayButton}"/>
-                    <Button Content="⏭" Click="Next_Click" Style="{StaticResource RoundButton}"/>
-                </StackPanel>
+                    <TextBlock x:Name="ArtistText"
+                               Grid.Row="1"
+                               Text="Запустите музыку"
+                               Foreground="#B0AABD"
+                               FontSize="10.5"
+                               Margin="0,2,0,0"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <StackPanel Grid.Row="2" VerticalAlignment="Bottom">
+                        <Slider x:Name="ProgressSlider"
+                                Style="{StaticResource ModernSlider}"
+                                Minimum="0"
+                                Maximum="1"
+                                Value="0"
+                                IsMoveToPointEnabled="True"
+                                PreviewMouseLeftButtonDown="Progress_PreviewMouseLeftButtonDown"
+                                PreviewMouseLeftButtonUp="Progress_PreviewMouseLeftButtonUp"/>
+                        <DockPanel Margin="0,-1,0,0">
+                            <TextBlock x:Name="CurrentTimeText"
+                                       Text="0:00"
+                                       Foreground="#AAA4B8"
+                                       FontSize="9"/>
+                            <TextBlock x:Name="DurationText"
+                                       Text="0:00"
+                                       Foreground="#AAA4B8"
+                                       FontSize="9"
+                                       DockPanel.Dock="Right"
+                                       HorizontalAlignment="Right"/>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="3"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                Margin="0,3,0,0">
+                        <Button Content="⏮" Click="Previous_Click" Style="{StaticResource RoundButton}"/>
+                        <Button x:Name="PlayPauseButton"
+                                Content="▶"
+                                Click="PlayPause_Click"
+                                Style="{StaticResource PlayButton}"/>
+                        <Button Content="⏭" Click="Next_Click" Style="{StaticResource RoundButton}"/>
+                    </StackPanel>
+                </Grid>
             </Grid>
-        </Grid>
+        </Border>
     </Border>
 </Window>

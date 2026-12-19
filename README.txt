@@ -1,14 +1,20 @@
-Floating Music Player v2 source
-================================
-Upload/replace the project files in your GitHub repository, preserving .github/workflows/build.yml.
-Commit to main; GitHub Actions will publish a self-contained win-x64 artifact.
+# FloatingMusicPlayer — visual update
 
-Changes:
-- Fixed expanded size: 390 x 154; resizing disabled.
-- On mouse leave, compact cover-only mode (62 x 62 window, 54 x 54 cover); hover expands.
-- Manual window resizing is disabled.
-- Playback clock extrapolates smoothly between Windows media-session timeline updates and freezes on pause.
-- Rounded controls with hover/pressed states.
-- Purple modern progress slider.
+This update replaces only:
+- `MainWindow.xaml`
+- `MainWindow.xaml.cs`
 
-Note: WPF resize grip can be used in expanded mode. Collapsed state intentionally has no track controls visible.
+It adds:
+- 62×62 compact mode.
+- Smooth corner-anchored collapse/expand animation.
+- Album-art-derived translucent card color.
+- Continuously moving RGB gradient outline.
+- Media-session startup after the window is shown.
+- Avoids decoding the same album cover every second.
+
+## Apply
+Replace the two files in the existing repository. Keep your existing `.csproj`, `App.xaml`, `App.xaml.cs`, and GitHub Actions workflow unchanged.
+
+`App.xaml` should retain `StartupUri="MainWindow.xaml"`.
+
+The RGB effect is a moving animated gradient around the rounded outline. The window minimum is 62×62 so compact mode can shrink, while the maximum remains 390×154. The compact/expanded anchor calculations use the primary display's Windows working area.
