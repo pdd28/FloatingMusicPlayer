@@ -10,7 +10,10 @@ It adds:
 - Album-art-derived translucent card color.
 - Continuously moving RGB gradient outline.
 - Media-session startup after the window is shown.
-- Avoids decoding the same album cover every second.
+- Avoids decoding the same album cover repeatedly.
+- Expands away from the selected screen corner, keeping the full widget on-screen.
+- Adds a position-lock button beside the close button.
+- Playback progress now interpolates continuously between actual session timeline updates; periodic metadata polling no longer resets the position every second.
 
 ## Apply
 Replace the two files in the existing repository. Keep your existing `.csproj`, `App.xaml`, `App.xaml.cs`, and GitHub Actions workflow unchanged.

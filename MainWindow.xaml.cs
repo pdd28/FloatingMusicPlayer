@@ -18,7 +18,6 @@ public partial class MainWindow : Window
     private GlobalSystemMediaTransportControlsSession? _session;
 
     private readonly DispatcherTimer _uiTimer;
-    private readonly DispatcherTimer _metadataTimer;
     private readonly DispatcherTimer _visualTimer;
     private readonly LinearGradientBrush _rgbGradient;
 
@@ -26,6 +25,7 @@ public partial class MainWindow : Window
     private bool _isCollapsed;
     private bool _isAnimating;
     private bool _isPlaying;
+    private bool _isPositionLocked;
     private bool _anchorRight;
     private bool _anchorBottom;
 
@@ -65,12 +65,6 @@ public partial class MainWindow : Window
         };
         _uiTimer.Tick += (_, _) => UpdateClock();
 
-        _metadataTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromSeconds(1)
-        };
-        _metadataTimer.Tick += async (_, _) => await RefreshMediaAsync();
-
         _visualTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(16)
@@ -82,7 +76,6 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _uiTimer.Stop();
-            _metadataTimer.Stop();
             _visualTimer.Stop();
         };
     }
@@ -93,7 +86,6 @@ public partial class MainWindow : Window
         _expandedTop = Top;
 
         _uiTimer.Start();
-        _metadataTimer.Start();
         _visualTimer.Start();
 
         TrackTitle.Text = "Подключение музыки...";
@@ -172,23 +164,28 @@ public partial class MainWindow : Window
 
         _isCollapsed = false;
 
-        // Restore the expanded layout before growing the window.
+        // Expand away from the selected corner so the full widget stays on-screen.
+        Rect work = SystemParameters.WorkArea;
+        double targetLeft = _anchorRight ? Left + CompactSize - ExpandedWidth : Left;
+        double targetTop = _anchorBottom ? Top + CompactSize - ExpandedHeight : Top;
+        targetLeft = Math.Clamp(targetLeft, work.Left, work.Right - ExpandedWidth);
+        targetTop = Math.Clamp(targetTop, work.Top, work.Bottom - ExpandedHeight);
+
         CoverColumn.Width = new GridLength(92);
         CoverFrame.Width = 88;
         CoverFrame.Height = 88;
         DetailsPanel.Visibility = Visibility.Visible;
         Card.Padding = new Thickness(9);
 
-        StartWindowAnimation(_expandedLeft, _expandedTop, ExpandedWidth, ExpandedHeight);
+        _expandedLeft = targetLeft;
+        _expandedTop = targetTop;
+        StartWindowAnimation(targetLeft, targetTop, ExpandedWidth, ExpandedHeight);
     }
 
     private void Window_MouseLeave(object sender, MouseEventArgs e)
     {
         if (_isCollapsed)
             return;
-
-        _expandedLeft = Left;
-        _expandedTop = Top;
 
         Rect work = SystemParameters.WorkArea;
         double centerX = Left + Width / 2.0;
@@ -199,6 +196,10 @@ public partial class MainWindow : Window
 
         double targetLeft = _anchorRight ? work.Right - CompactSize : work.Left;
         double targetTop = _anchorBottom ? work.Bottom - CompactSize : work.Top;
+
+        // Remember the expanded position aligned to the same corner.
+        _expandedLeft = _anchorRight ? work.Right - ExpandedWidth : work.Left;
+        _expandedTop = _anchorBottom ? work.Bottom - ExpandedHeight : work.Top;
 
         _isCollapsed = true;
 
@@ -297,7 +298,7 @@ public partial class MainWindow : Window
             TrackTitle.Text = title;
             ArtistText.Text = artist;
 
-            // Avoid decoding the same cover every second.
+            // Decode the cover only when the track metadata changes.
             if (title != _lastTitle || artist != _lastArtist)
             {
                 _lastTitle = title;
@@ -507,8 +508,23 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    private void PositionLock_Click(object sender, RoutedEventArgs e)
+    {
+        _isPositionLocked = !_isPositionLocked;
+        PositionLockButton.Content = _isPositionLocked ? "◆" : "◇";
+        PositionLockButton.Foreground = _isPositionLocked
+            ? new SolidColorBrush(Color.FromRgb(167, 139, 250))
+            : new SolidColorBrush(Color.FromRgb(165, 173, 186));
+        PositionLockButton.ToolTip = _isPositionLocked
+            ? "Разблокировать положение"
+            : "Зафиксировать положение";
+    }
+
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_isPositionLocked)
+            return;
+
         if (e.ChangedButton == MouseButton.Left &&
             e.OriginalSource is not Button &&
             e.OriginalSource is not Slider)
