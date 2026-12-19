@@ -28,19 +28,37 @@ public partial class MainWindow : Window
     private double _expandedHeight = 154;
     private const double CollapsedSize = 52;
 
-    public MainWindow()
+    
+public MainWindow()
+{
+    InitializeComponent();
+
+    _uiTimer = new DispatcherTimer
     {
-        InitializeComponent();
-        _uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        _uiTimer.Tick += (_, _) => UpdateClock();
-        _metadataTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _metadataTimer.Tick += async (_, _) => await RefreshMediaAsync();
-        Loaded += async (_, _) =>
-        {
-            await InitializeMediaAsync();
-            _uiTimer.Start();
-            _metadataTimer.Start();
-        };
+        Interval = TimeSpan.FromMilliseconds(100)
+    };
+    _uiTimer.Tick += (_, _) => UpdateClock();
+
+    _metadataTimer = new DispatcherTimer
+    {
+        Interval = TimeSpan.FromSeconds(1)
+    };
+    _metadataTimer.Tick += async (_, _) => await RefreshMediaAsync();
+
+    Loaded += MainWindow_Loaded;
+}
+
+private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+{
+    _uiTimer.Start();
+    _metadataTimer.Start();
+
+    TrackTitle.Text = "Подключение музыки...";
+    ArtistText.Text = "Ожидание музыкального проигрывателя";
+
+    await InitializeMediaAsync();
+}
+
     }
 
     private async Task InitializeMediaAsync()
