@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private bool _isCollapsed;
     private bool _isAnimating;
     private bool _isPlaying;
-    private bool _isPositionLocked;
+    private bool _autoCollapseEnabled = true;
     private bool _anchorRight;
     private bool _anchorBottom;
 
@@ -159,7 +159,7 @@ public partial class MainWindow : Window
 
     private void Window_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (!_isCollapsed)
+        if (_isAnimating || !_isCollapsed)
             return;
 
         _isCollapsed = false;
@@ -184,7 +184,7 @@ public partial class MainWindow : Window
 
     private void Window_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (_isCollapsed)
+        if (_isAnimating || _isCollapsed || !_autoCollapseEnabled)
             return;
 
         Rect work = SystemParameters.WorkArea;
@@ -508,23 +508,18 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private void PositionLock_Click(object sender, RoutedEventArgs e)
+    private void AutoCollapse_Click(object sender, RoutedEventArgs e)
     {
-        _isPositionLocked = !_isPositionLocked;
-        PositionLockButton.Content = _isPositionLocked ? "◆" : "◇";
-        PositionLockButton.Foreground = _isPositionLocked
-            ? new SolidColorBrush(Color.FromRgb(167, 139, 250))
-            : new SolidColorBrush(Color.FromRgb(165, 173, 186));
-        PositionLockButton.ToolTip = _isPositionLocked
-            ? "Разблокировать положение"
-            : "Зафиксировать положение";
+        _autoCollapseEnabled = !_autoCollapseEnabled;
+
+        AutoCollapseButton.Content = _autoCollapseEnabled ? "📌" : "📍";
+        AutoCollapseButton.ToolTip = _autoCollapseEnabled
+            ? "Автосворачивание включено"
+            : "Оставлять виджет раскрытым";
     }
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_isPositionLocked)
-            return;
-
         if (e.ChangedButton == MouseButton.Left &&
             e.OriginalSource is not Button &&
             e.OriginalSource is not Slider)

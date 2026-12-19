@@ -158,9 +158,9 @@
 
                     <DockPanel Grid.Row="0" LastChildFill="True">
                         <Button DockPanel.Dock="Right"
-                                x:Name="PositionLockButton"
-                                Content="◇"
-                                Click="PositionLock_Click"
+                                x:Name="AutoCollapseButton"
+                                Content="📌"
+                                Click="AutoCollapse_Click"
                                 Width="22" Height="22"
                                 Margin="2,0,4,0"
                                 Background="Transparent"
@@ -168,7 +168,7 @@
                                 BorderThickness="0"
                                 FontSize="15"
                                 Padding="0"
-                                ToolTip="Зафиксировать положение"/>
+                                ToolTip="Автосворачивание включено"/>
                         <Button DockPanel.Dock="Right"
                                 Content="×"
                                 Click="Close_Click"
