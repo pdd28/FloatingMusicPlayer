@@ -59,8 +59,6 @@ private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     await InitializeMediaAsync();
 }
 
-    }
-
     private async Task InitializeMediaAsync()
     {
         try
